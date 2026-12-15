@@ -1,0 +1,136 @@
+import SwiftUI
+import Translation
+
+struct Panel: View {
+    @State private var request: Request
+
+    init(_ input: Request) {
+        _request = State(initialValue: input)
+    }
+    @State private var languages: [Locale.Language] = []
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 9) {
+                Image(systemName: "translate").font(.title2).foregroundStyle(.indigo)
+                Text("Quick Translate").font(.headline)
+                Spacer()
+                Button(action: paste) { Image(systemName: "clipboard") }
+                    .help("Paste and translate (⌘V)").keyboardShortcut("v")
+                Menu {
+                    Button("Quit Quick Translate") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            }
+            .buttonStyle(.plain).font(.system(size: 16))
+
+            ResultView(request: request, languages: languages) { language in
+                request = Request(request.text, language: language)
+            }.id(request.id)
+        }
+        .padding(18).frame(width: 394)
+        .task { languages = await Request.languages() }
+    }
+
+    private func paste() {
+        request = Request(NSPasteboard.general.string(forType: .string))
+    }
+}
+
+private struct ResultView: View {
+    let request: Request
+    let languages: [Locale.Language]
+    let select: (Locale.Language?) -> Void
+    @State private var detected: Locale.Language?
+    @State private var output = ""
+    @State private var error: String?
+    @State private var copied = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                Menu {
+                    Button("Detect automatically") { select(nil) }
+                    Divider()
+                    ForEach(languages, id: \.minimalIdentifier) { language in
+                        Button(Request.name(language)) { select(language) }
+                    }
+                } label: {
+                    Text((request.source ?? detected).map(Request.name) ?? "Detect language")
+                        .fontWeight(.semibold)
+                }
+                .menuStyle(.borderlessButton).fixedSize()
+                if request.text.isEmpty {
+                    Text("Copy some text, then click the menu bar icon or press ⌘V.")
+                        .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    passage(request.text, height: 92, size: 14)
+                }
+            }.padding(.horizontal, 4)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Label("English", systemImage: "arrow.down.right")
+                    .font(.headline).foregroundStyle(.indigo)
+                if request.text.isEmpty {
+                    Text("Your translation will appear here.").foregroundStyle(.secondary)
+                } else if let error {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Try again") { select(request.source) }
+                } else if output.isEmpty {
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text("Translating…").foregroundStyle(.secondary)
+                    }
+                    .translationTask(request.configuration) { session in
+                        await translate(session)
+                    }
+                } else {
+                    passage(output, height: 180, size: 17)
+                }
+            }
+            .padding(15).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
+            .background(.indigo.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+
+            HStack {
+                Label("On this Mac", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    copied = NSPasteboard.general.setString(output, forType: .string)
+                } label: {
+                    Label(copied ? "Copied" : "Copy English", systemImage: copied ? "checkmark" : "doc.on.doc")
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .buttonStyle(.borderedProminent).tint(.indigo).disabled(output.isEmpty)
+            }
+        }
+    }
+
+    private func passage(_ text: String, height: CGFloat, size: CGFloat) -> some View {
+        let content = Text(verbatim: text).font(.system(size: size)).lineSpacing(3)
+                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+        return ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            ScrollView { content }.frame(height: height)
+        }.frame(maxHeight: height).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func translate(_ session: TranslationSession) async {
+        if request.isEnglish {
+            detected = Request.english
+            output = request.text
+            return
+        }
+        do {
+            let result = try await session.translate(request.text)
+            detected = result.sourceLanguage
+            output = result.targetText
+        } catch TranslationError.unsupportedSourceLanguage, TranslationError.unsupportedLanguagePairing {
+            error = "This language can’t be translated to English on this Mac. Check the source language above."
+        } catch TranslationError.unableToIdentifyLanguage, TranslationError.nothingToTranslate {
+            error = "Choose a language above or copy a longer passage."
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
