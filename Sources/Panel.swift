@@ -2,10 +2,11 @@ import SwiftUI
 import Translation
 
 struct Panel: View {
-    @State private var request: Request
+    @State private var input: ClipboardInput
+    @State private var generation = UUID()
 
-    init(_ input: Request) {
-        _request = State(initialValue: input)
+    init(_ input: ClipboardInput) {
+        _input = State(initialValue: input)
     }
     @State private var languages: [Locale.Language] = []
 
@@ -25,16 +26,58 @@ struct Panel: View {
             }
             .buttonStyle(.plain).font(.system(size: 16))
 
-            ResultView(request: request, languages: languages) { language in
-                request = Request(request.text, language: language)
-            }.id(request.id)
+            TranslationContent(input: input, languages: languages)
+                .id(generation)
         }
         .padding(18).frame(width: 394)
         .task { languages = await Request.languages() }
     }
 
     private func paste() {
-        request = Request(NSPasteboard.general.string(forType: .string))
+        input = .read()
+        generation = UUID()
+    }
+}
+
+private struct TranslationContent: View {
+    let input: ClipboardInput
+    let languages: [Locale.Language]
+    @State private var request: Request?
+    @State private var failure: String?
+
+    var body: some View {
+        if let request {
+            ResultView(request: request, languages: languages) { language in
+                self.request = Request(request.text, language: language)
+            }.id(request.id)
+        } else if let failure {
+            Label(failure, systemImage: "photo.badge.exclamationmark")
+                .foregroundStyle(.secondary).padding(.vertical)
+        } else {
+            ProgressView("Reading clipboard…")
+                .controlSize(.small).padding(.vertical)
+                .task { await load() }
+        }
+    }
+
+    private func load() async {
+        switch input {
+        case .text(let text):
+            request = Request(text)
+        case .image(let data):
+            do {
+                let text = try await ScreenshotOCR.recognize(data)
+                guard !Task.isCancelled else { return }
+                if text.isEmpty {
+                    failure = "No text found. Try a closer crop of the screenshot."
+                } else {
+                    request = Request(text)
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                failure = "Couldn’t read the image. Copy a new screenshot and press ⌘V."
+            }
+        }
     }
 }
 
@@ -62,7 +105,7 @@ private struct ResultView: View {
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 if request.text.isEmpty {
-                    Text("Copy some text, then click the menu bar icon or press ⌘V.")
+                    Text("Copy text or take a screenshot with ⌃⇧⌘4, then click the menu bar icon or press ⌘V.")
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     passage(request.text, height: 92, size: 14)

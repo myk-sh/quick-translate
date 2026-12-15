@@ -4,6 +4,7 @@ import Translation
 @main
 struct Checks {
     static func main() async throws {
+        try await OCRChecks.run()
         precondition(Request(nil).text.isEmpty)
         precondition(Request("  \n ").text.isEmpty)
         let sample = Request("  Hola, ¿cómo estás?\n")

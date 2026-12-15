@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc private func translateClipboard() {
         guard let button = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
-        let input = Request(NSPasteboard.general.string(forType: .string))
+        let input = ClipboardInput.read()
         popover.contentViewController = NSHostingController(rootView: Panel(input))
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
