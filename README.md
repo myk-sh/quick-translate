@@ -49,3 +49,5 @@ open ".build/Quick Translate.app"
 ```
 
 The script builds an ad hoc signed app for the current architecture. Drag the app into Applications to keep it. Tests render Thai and English images and verify local OCR using an isolated clipboard. They run translation examples only for installed language packs on macOS 26.4 or later.
+
+Run `./build.sh test-ui` in a logged-in macOS session to check that the menu bar popover grows and shrinks when a long translation is revealed and hidden. This briefly shows a test panel using sample text.

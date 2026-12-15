@@ -89,6 +89,7 @@ struct Panel: View {
                 .id(generation)
         }
         .padding(18).frame(width: 394)
+        .fixedSize(horizontal: false, vertical: true)
         .task { languages = await Request.languages() }
     }
 
@@ -212,8 +213,11 @@ private struct ResultView: View {
                     Passage(text: output, limit: outputLimit, fontSize: 17)
                 }
             }
+            // The loading card can be short, but its translated viewport must never compress.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(15).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
             .background(.indigo.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+            .clipped()
 
             HStack {
                 Label("On this Mac", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)

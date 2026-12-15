@@ -17,3 +17,11 @@ if [[ "${1:-}" == test ]]; then
     cp Resources/ipa.json .build/
     .build/check
 fi
+if [[ "${1:-}" == test-ui ]]; then
+    sources=()
+    for file in Sources/*.swift; do
+        if [[ "$file" != Sources/App.swift ]]; then sources+=("$file"); fi
+    done
+    swiftc "${flags[@]}" "${sources[@]}" Tests/UI/Popover.swift -o .build/check-popover
+    .build/check-popover
+fi
