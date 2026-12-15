@@ -4,6 +4,7 @@ import Translation
 @main
 struct Checks {
     static func main() async throws {
+        StudyChecks.run()
         try await OCRChecks.run()
         let phrase = "สวัสดีครับ วันนี้สบายดีไหม?\nขอบคุณมาก 123"
         let words = ThaiWord.tokenize(phrase)

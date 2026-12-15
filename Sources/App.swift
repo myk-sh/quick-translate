@@ -36,6 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let learn = menu.addItem(withTitle: "Learn Thai", action: #selector(toggleLearning), keyEquivalent: "")
             learn.target = self
             learn.state = UserDefaults.standard.bool(forKey: "learnThai") ? .on : .off
+            let due = Deck.shared.due().count
+            let review = due == 0 ? "Review Thai Words" : "Review Thai Words (\(due) due)"
+            menu.addItem(withTitle: review, action: #selector(reviewWords), keyEquivalent: "").target = self
+            menu.addItem(.separator())
             menu.addItem(withTitle: "Show in Finder", action: #selector(revealApp), keyEquivalent: "").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle: "Quit Quick Translate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
@@ -59,10 +63,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     @objc private func translateClipboard() {
-        guard let button = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
-        let input = ClipboardInput.read()
-        popover.contentViewController = NSHostingController(rootView: Panel(input))
+        show(Panel(ClipboardInput.read()))
+    }
+
+    @objc private func reviewWords() {
+        NSApp.activate(ignoringOtherApps: true)
+        show(Review(deck: Deck.shared))
+    }
+
+    private func show<Content: View>(_ content: Content) {
+        guard let button = item.button else { return }
+        popover.contentViewController = NSHostingController(rootView: content)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }

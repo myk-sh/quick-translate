@@ -1,0 +1,13 @@
+ipa.json is redistributed unchanged from FastThaiG2P, data/ipa.json
+https://github.com/awslabs/FastThaiG2P/tree/c41fa9006869dd3f7b8fc861de16388e89d8ad0c
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+See FastThaiG2P-LICENSE.txt for the Apache 2.0 license.
+
+The dictionary includes generated pronunciations and pronunciations from
+Wiktionary contributors via Kaikki.org. Wiktionary content remains available
+under Creative Commons Attribution-ShareAlike 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+https://kaikki.org/dictionary/Thai/
+For individual contributors, see the history of the corresponding Thai entry
+at https://en.wiktionary.org/wiki/<word>?action=history
+The app displays simplified tone-marked romanizations of IPA data.

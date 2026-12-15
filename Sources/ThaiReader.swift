@@ -60,6 +60,8 @@ struct ThaiReader: View {
     let ready: Bool
     @AppStorage("splitThai") private var split = false
     @AppStorage("slowThai") private var slow = false
+    @ObservedObject private var deck = Deck.shared
+    @AppStorage("autoThaiCards") private var automatic = true
     @State private var hover: ThaiWord?
     @State private var cache = ThaiWord.meanings
     @State private var speaker = AVSpeechSynthesizer()
@@ -85,13 +87,23 @@ struct ThaiReader: View {
                 WordWrap(split: split, words: words) {
                     ForEach(words) { word in
                         if word.isThai {
-                            Button { speak(word.text) } label: {
+                            Button {
+                                if automatic { deck.record(word.text, meaning: cache[word.text]) }
+                                speak(word.text)
+                            } label: {
                                 Text(verbatim: word.text).fixedSize(horizontal: false, vertical: true)
                                     .foregroundStyle(hover?.id == word.id ? Color.indigo : Color.primary)
                                     .background(hover?.id == word.id ? Color.indigo.opacity(0.14) : .clear,
                                                 in: RoundedRectangle(cornerRadius: 5))
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                if deck.cards[word.text] == nil {
+                                    Button("Save for review") { deck.save(word.text, meaning: cache[word.text]) }
+                                } else {
+                                    Button("Remove from review") { deck.remove(word.text) }
+                                }
+                            }
                             .onHover { inside in
                                 if inside { hover = word }
                                 else if hover?.id == word.id { hover = nil }
@@ -117,9 +129,17 @@ struct ThaiReader: View {
                     GeometryReader { proxy in
                         let rect = proxy[anchor]
                         let short = (cache[word.text]?.count ?? 0) < 16
-                        let width: CGFloat = short ? 134 : 210
-                        let height: CGFloat = short ? 32 : 50
-                        hint(word.text)
+                        let width: CGFloat = short ? 184 : 234
+                        let height: CGFloat = short ? 59 : 78
+                        VStack(spacing: 3) {
+                            HStack(spacing: 4) {
+                                if deck.cards[word.text] != nil { Image(systemName: "bookmark.fill").font(.caption) }
+                                Text(Pronunciation.reading(word.text) ?? "Pronunciation unavailable")
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                            }.font(.system(size: 16, weight: .semibold)).foregroundStyle(.indigo)
+                            hint(word.text)
+                        }
+                        .padding(.horizontal, 5)
                             .id(word.text)
                             .frame(width: width, height: height)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -130,7 +150,7 @@ struct ThaiReader: View {
                 }
             }
             .zIndex(1)
-            Text(voiceMissing ? "Add a Thai voice in macOS Speech settings." : "Hover for English · Click a word to hear it")
+            Text(voiceMissing ? "Add a Thai voice in macOS Speech settings." : "Hover for tones · Click to hear · Right-click to save")
                 .font(.caption).foregroundStyle(.secondary)
         }.onDisappear { speaker.stopSpeaking(at: .immediate) }
     }
@@ -147,6 +167,7 @@ struct ThaiReader: View {
                         try await Task.sleep(for: .milliseconds(140))
                         let result = try await session.translate(word)
                         cache[word] = result.targetText
+                        deck.setMeaning(result.targetText, for: word)
                     } catch {
                         if !Task.isCancelled { cache[word] = "Translation unavailable" }
                     }
