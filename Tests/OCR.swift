@@ -2,10 +2,10 @@ import AppKit
 
 @MainActor
 enum OCRChecks {
-    static func picture(_ text: String, size: CGFloat, dark: Bool) -> Data {
+    static func picture(_ text: String, size: CGFloat, dark: Bool, ink: NSColor? = nil) -> Data {
         let font = NSFont(name: dark ? "SukhumvitSet-Medium" : "Thonburi", size: size) ?? NSFont.systemFont(ofSize: size)
         let label = NSAttributedString(string: text, attributes: [
-            .font: font, .foregroundColor: dark ? NSColor.white : NSColor.black
+            .font: font, .foregroundColor: ink ?? (dark ? NSColor.white : NSColor.black)
         ])
         let width = Int(label.size().width) + 60
         let height = Int(label.size().height) + 50
@@ -28,6 +28,20 @@ enum OCRChecks {
         guard case .text("Hola") = ClipboardInput.read(board) else { fatalError("Missing plain text") }
         let blank = try await ScreenshotOCR.recognize(picture("", size: 40, dark: false))
         precondition(blank.isEmpty)
+        for dark in [false, true] {
+            let image = picture("เริ่ม 12,345💖 วันนี้", size: 36, dark: dark)
+            let filtered = OCRFilter.removingIcons(from: CIImage(data: image)!)
+            let result = try await ScreenshotOCR.recognize(image)
+            print("Emoji price", result)
+            precondition(result.contains("12,345") && !result.contains("12,3459"))
+            precondition(filtered.extent.width > 0)
+        }
+        let colored = picture("12,349.99", size: 42, dark: false, ink: .systemBlue)
+        let original = CIImage(data: colored)!
+        precondition(OCRFilter.removingIcons(from: original) === original)
+        let price = try await ScreenshotOCR.recognize(colored)
+        print("Colored price", price)
+        precondition(price == "12,349.99")
         let samples: [(String, CGFloat, Bool)] = [
             ("สวัสดีครับ วันนี้สบายดีไหม", 38, false),
             ("ขอบคุณมาก", 28, true),

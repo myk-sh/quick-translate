@@ -37,7 +37,7 @@ enum ScreenshotOCR {
         // Small crops can lose a line when Thai vowel marks sit near the next line.
         let longestSide = max(image.extent.width, image.extent.height)
         let scale = min(2, max(1, 1600 / longestSide))
-        let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
+        let scaled = OCRFilter.removingIcons(from: image).transformed(by: .init(scaleX: scale, y: scale))
         try VNImageRequestHandler(ciImage: scaled).perform([request])
         return (request.results ?? []).compactMap {
             $0.topCandidates(1).first?.string

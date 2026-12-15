@@ -13,7 +13,7 @@ cp Resources/* "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ "${1:-}" == test ]]; then
-    swiftc "${flags[@]}" Sources/Engine.swift Sources/Clipboard.swift Sources/ThaiWords.swift Sources/Pronunciation.swift Sources/Deck.swift Tests/*.swift -o .build/check
+    swiftc "${flags[@]}" Sources/Engine.swift Sources/Clipboard.swift Sources/OCRFilter.swift Sources/ThaiWords.swift Sources/Pronunciation.swift Sources/Deck.swift Tests/*.swift -o .build/check
     cp Resources/ipa.json .build/
     .build/check
 fi
