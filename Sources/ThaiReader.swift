@@ -58,6 +58,7 @@ struct ThaiReader: View {
     let text: String
     let words: [ThaiWord]
     let ready: Bool
+    let limit: CGFloat
     @AppStorage("splitThai") private var split = false
     @AppStorage("slowThai") private var slow = false
     @ObservedObject private var deck = Deck.shared
@@ -68,7 +69,8 @@ struct ThaiReader: View {
     @State private var voiceMissing = false
     @State private var passageHeight: CGFloat = 100
 
-    init(text: String, ready: Bool) {
+    init(text: String, ready: Bool, limit: CGFloat) {
+        self.limit = limit
         self.text = text
         self.ready = ready
         words = ThaiWord.tokenize(text)
@@ -118,12 +120,13 @@ struct ThaiReader: View {
                         }
                     }
                 }
-                .font(.system(size: 21))
+                .font(.system(size: words.count > 40 ? 19 : 21))
+                .padding(.trailing, 8)
             }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, height in
-                passageHeight = min(max(height, 64), 150)
+                passageHeight = max(36, ceil(height))
             }
-            .frame(height: passageHeight)
+            .modifier(ReadingViewport(height: min(passageHeight, limit)))
             .overlayPreferenceValue(WordAnchor.self) { anchor in
                 if let anchor, let word = hover {
                     GeometryReader { proxy in

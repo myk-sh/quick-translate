@@ -1,11 +1,70 @@
 import SwiftUI
 import Translation
 
+// Keep overflow discoverable even when macOS hides scroll bars until scrolling.
+struct ReadingViewport: ViewModifier {
+    let height: CGFloat
+    @State private var position = CGPoint.zero
+
+    func body(content: Content) -> some View {
+        content
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: CGPoint.self) { geometry in
+                let total = geometry.contentSize.height
+                let extra = total - geometry.containerSize.height
+                guard extra > 1 else { return .zero }
+                let progress = min(max(geometry.contentOffset.y / extra, 0), 1)
+                return CGPoint(x: progress, y: geometry.containerSize.height / total)
+            } action: { _, value in
+                position = value
+            }
+            .frame(height: height)
+            .clipped()
+            .overlay(alignment: .topTrailing) {
+                if position.y > 0 {
+                    let thumb = min(height, max(20, height * position.y))
+                    Capsule().fill(.secondary.opacity(0.35))
+                        .frame(width: 3, height: thumb)
+                        .offset(y: (height - thumb) * position.x)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
+private struct Passage: View {
+    let text: String
+    let limit: CGFloat
+    let fontSize: CGFloat
+    @State private var measured: CGFloat = 0
+
+    var body: some View {
+        let dense = text.count > 320 || text.lazy.filter { $0.isNewline }.prefix(9).count >= 9
+        ScrollView(.vertical) {
+            Text(verbatim: text)
+                .font(.system(size: dense ? max(14, fontSize - 1) : fontSize))
+                .lineSpacing(dense ? 2 : 3)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 8)
+                .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: {
+                    measured = $0
+                }
+        }
+        .modifier(ReadingViewport(height: min(limit, measured > 0 ? measured : 24)))
+    }
+}
+
 struct Panel: View {
     @State private var input: ClipboardInput
     @State private var generation = UUID()
 
-    init(_ input: ClipboardInput) {
+    let availableHeight: CGFloat
+
+    init(_ input: ClipboardInput, availableHeight: CGFloat = 800) {
+        self.availableHeight = availableHeight
         _input = State(initialValue: input)
     }
     @State private var languages: [Locale.Language] = []
@@ -26,7 +85,7 @@ struct Panel: View {
             }
             .buttonStyle(.plain).font(.system(size: 16))
 
-            TranslationContent(input: input, languages: languages)
+            TranslationContent(input: input, languages: languages, availableHeight: availableHeight)
                 .id(generation)
         }
         .padding(18).frame(width: 394)
@@ -42,12 +101,13 @@ struct Panel: View {
 private struct TranslationContent: View {
     let input: ClipboardInput
     let languages: [Locale.Language]
+    let availableHeight: CGFloat
     @State private var request: Request?
     @State private var failure: String?
 
     var body: some View {
         if let request {
-            ResultView(request: request, languages: languages) { language in
+            ResultView(request: request, languages: languages, availableHeight: availableHeight) { language in
                 self.request = Request(request.text, language: language)
             }.id(request.id)
         } else if let failure {
@@ -84,6 +144,7 @@ private struct TranslationContent: View {
 private struct ResultView: View {
     let request: Request
     let languages: [Locale.Language]
+    let availableHeight: CGFloat
     let select: (Locale.Language?) -> Void
     @State private var detected: Locale.Language?
     @State private var output = ""
@@ -91,6 +152,10 @@ private struct ResultView: View {
     @State private var copied = false
     @AppStorage("learnThai") private var learnThai = false
     @AppStorage("hideEnglish") private var hideEnglish = false
+    // Reserve space for the popover margins, headers, footer and study controls.
+    private var readingSpace: CGFloat { max(110, availableHeight - (studying ? 350 : 290)) }
+    private var sourceLimit: CGFloat { min(studying ? 164 : 144, floor(readingSpace * 0.43)) }
+    private var outputLimit: CGFloat { min(220, readingSpace - sourceLimit) }
     private var studying: Bool { learnThai && ThaiWord.containsThai(request.text) }
 
     var body: some View {
@@ -111,9 +176,9 @@ private struct ResultView: View {
                     Text("Copy text or take a screenshot with ⌃⇧⌘4, then click the menu bar icon or press ⌘V.")
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 } else if studying {
-                    ThaiReader(text: request.text, ready: !output.isEmpty)
+                    ThaiReader(text: request.text, ready: !output.isEmpty, limit: sourceLimit)
                 } else {
-                    passage(request.text, height: 92, size: 14)
+                    Passage(text: request.text, limit: sourceLimit, fontSize: 15)
                 }
             }.padding(.horizontal, 4).zIndex(1)
 
@@ -130,7 +195,7 @@ private struct ResultView: View {
                 if request.text.isEmpty {
                     Text("Your translation will appear here.").foregroundStyle(.secondary)
                 } else if let error {
-                    Text(error).foregroundStyle(.secondary)
+                    Passage(text: error, limit: max(36, outputLimit - 36), fontSize: 14).foregroundStyle(.secondary)
                     Button("Try again") { select(request.source) }
                 } else if output.isEmpty {
                     HStack {
@@ -144,7 +209,7 @@ private struct ResultView: View {
                     Text("Read the Thai first, then reveal the translation.")
                         .foregroundStyle(.secondary)
                 } else {
-                    passage(output, height: 180, size: 17)
+                    Passage(text: output, limit: outputLimit, fontSize: 17)
                 }
             }
             .padding(15).frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
@@ -163,15 +228,6 @@ private struct ResultView: View {
                 .buttonStyle(.borderedProminent).tint(.indigo).disabled(output.isEmpty)
             }
         }
-    }
-
-    private func passage(_ text: String, height: CGFloat, size: CGFloat) -> some View {
-        let content = Text(verbatim: text).font(.system(size: size)).lineSpacing(3)
-                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-        return ViewThatFits(in: .vertical) {
-            content.fixedSize(horizontal: false, vertical: true)
-            ScrollView { content }.frame(height: height)
-        }.frame(maxHeight: height).fixedSize(horizontal: false, vertical: true)
     }
 
     private func translate(_ session: TranslationSession) async {

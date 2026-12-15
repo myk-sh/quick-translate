@@ -6,6 +6,8 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
+    private let frameChanges = [NSWindow.didResizeNotification, NSWindow.didMoveNotification,
+                                NSWindow.didChangeScreenNotification]
 
     static func main() {
         let app = NSApplication.shared
@@ -23,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.action = #selector(toggle)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         popover.behavior = .transient
+        popover.animates = false
         popover.delegate = self
     }
 
@@ -64,7 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     @objc private func translateClipboard() {
         NSApp.activate(ignoringOtherApps: true)
-        show(Panel(ClipboardInput.read()))
+        let height = item.button?.window?.screen?.visibleFrame.height ?? 800
+        show(Panel(ClipboardInput.read(), availableHeight: height))
     }
 
     @objc private func reviewWords() {
@@ -76,10 +80,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard let button = item.button else { return }
         popover.contentViewController = NSHostingController(rootView: content)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        guard let window = popover.contentViewController?.view.window else { return }
+        window.makeKey()
+        for name in frameChanges {
+            NotificationCenter.default.addObserver(self, selector: #selector(positionPanel(_:)), name: name, object: window)
+        }
+        positionPanel()
+    }
+
+    // AppKit can preserve the bottom of a popover as SwiftUI changes its height.
+    // Keep the arrow aligned horizontally by preserving AppKit's chosen x origin.
+    @objc private func positionPanel(_ notification: Notification? = nil) {
+        guard popover.isShown, let window = popover.contentViewController?.view.window,
+              let button = item.button, let bar = button.window, let screen = bar.screen else { return }
+        let icon = bar.convertToScreen(button.convert(button.bounds, to: nil))
+        let top = min(icon.minY, screen.visibleFrame.maxY)
+        if abs(window.frame.maxY - top) >= 1 {
+            window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
+        }
     }
 
     func popoverDidClose(_ notification: Notification) {
+        for name in frameChanges {
+            NotificationCenter.default.removeObserver(self, name: name, object: nil)
+        }
         popover.contentViewController = nil
     }
 }
