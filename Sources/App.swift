@@ -21,16 +21,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.toolTip = "Translate clipboard to English"
         button.target = self
         button.action = #selector(toggle)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         popover.behavior = .transient
         popover.delegate = self
     }
 
     @objc private func toggle() {
         guard let button = item.button else { return }
+        if let event = NSApp.currentEvent,
+           event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            popover.close()
+            let menu = NSMenu()
+            menu.addItem(withTitle: "Translate Clipboard", action: #selector(translateClipboard), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Show in Finder", action: #selector(revealApp), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Quit Quick Translate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY), in: button)
+            return
+        }
         if popover.isShown {
             popover.performClose(nil)
             return
         }
+        translateClipboard()
+    }
+
+    @objc private func revealApp() {
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+    }
+
+    @objc private func translateClipboard() {
+        guard let button = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
         let input = Request(NSPasteboard.general.string(forType: .string))
         popover.contentViewController = NSHostingController(rootView: Panel(input))

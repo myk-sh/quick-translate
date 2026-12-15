@@ -17,10 +17,11 @@ struct Panel: View {
                 Spacer()
                 Button(action: paste) { Image(systemName: "clipboard") }
                     .help("Paste and translate (⌘V)").keyboardShortcut("v")
-                Menu {
-                    Button("Quit Quick Translate") { NSApp.terminate(nil) }.keyboardShortcut("q")
-                } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                Divider().frame(height: 16)
+                Button("Quit") { NSApp.terminate(nil) }
+                    .font(.callout.weight(.medium))
+                    .keyboardShortcut("q")
+                    .help("Quit Quick Translate (⌘Q)")
             }
             .buttonStyle(.plain).font(.system(size: 16))
 

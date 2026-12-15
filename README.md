@@ -6,7 +6,9 @@ A macOS menu bar app for translating clipboard text into English.
 2. Click the translation icon in the menu bar. Quick Translate pastes the text, detects its language and translates it immediately.
 3. To replace the clipboard with the result, click **Copy English** or press ⇧⌘C.
 
-Press ⌘V to refresh the open panel. Use the language menu to correct a guess, especially for single words. Quit from the ellipsis menu.
+Press ⌘V to refresh the open panel. Use the language menu to correct a guess, especially for single words. Click **Quit** in the panel or press ⌘Q.
+
+Right-click or Control-click the menu bar icon to translate the clipboard, show the app in Finder, or quit. Opening this menu leaves the clipboard unread.
 
 ## On-device translation
 
