@@ -89,6 +89,9 @@ private struct ResultView: View {
     @State private var output = ""
     @State private var error: String?
     @State private var copied = false
+    @AppStorage("learnThai") private var learnThai = false
+    @AppStorage("hideEnglish") private var hideEnglish = false
+    private var studying: Bool { learnThai && ThaiWord.containsThai(request.text) }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -107,14 +110,23 @@ private struct ResultView: View {
                 if request.text.isEmpty {
                     Text("Copy text or take a screenshot with ⌃⇧⌘4, then click the menu bar icon or press ⌘V.")
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                } else if studying {
+                    ThaiReader(text: request.text, ready: !output.isEmpty)
                 } else {
                     passage(request.text, height: 92, size: 14)
                 }
-            }.padding(.horizontal, 4)
+            }.padding(.horizontal, 4).zIndex(1)
 
             VStack(alignment: .leading, spacing: 10) {
-                Label("English", systemImage: "arrow.down.right")
-                    .font(.headline).foregroundStyle(.indigo)
+                HStack {
+                    Label("English", systemImage: "arrow.down.right")
+                        .font(.headline).foregroundStyle(.indigo)
+                    Spacer()
+                    if studying {
+                        Button(hideEnglish ? "Reveal" : "Hide") { hideEnglish.toggle() }
+                            .controlSize(.small)
+                    }
+                }
                 if request.text.isEmpty {
                     Text("Your translation will appear here.").foregroundStyle(.secondary)
                 } else if let error {
@@ -128,6 +140,9 @@ private struct ResultView: View {
                     .translationTask(request.configuration) { session in
                         await translate(session)
                     }
+                } else if studying && hideEnglish {
+                    Text("Read the Thai first, then reveal the translation.")
+                        .foregroundStyle(.secondary)
                 } else {
                     passage(output, height: 180, size: 17)
                 }

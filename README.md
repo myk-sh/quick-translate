@@ -10,6 +10,17 @@ Press ⌘V to refresh the open panel. Use the language menu to correct a guess, 
 
 Right-click or Control-click the menu bar icon to translate the clipboard, show the app in Finder, or quit. Opening this menu leaves the clipboard unread.
 
+## Learn Thai
+
+Right-click the menu bar icon and check **Learn Thai**. This setting is off by default. It works for Thai text and screenshots.
+
+- Hover over a word for its English meaning. Click the word to hear it.
+- Check **Split words** to add spaces for reading. The original text still goes to the translator.
+- **Listen** reads the full passage. **Slow** changes both word and passage playback.
+- **Hide** the English translation to practice, then click **Reveal** to check your answer.
+
+The app remembers your display and playback preferences. Word boundaries come from Apple Natural Language. Common particles have short built-in explanations. Other words use Apple Translation in isolation, so a word’s meaning can differ from its meaning in context. Pronunciation requires a Thai system voice.
+
 ## On-device translation
 
 Quick Translate uses [Apple Translation](https://developer.apple.com/documentation/translation) and prefers the high-fidelity strategy on macOS 26.4 and later. macOS may ask to download language packs or clarify the language. Support depends on the Mac and OS. Downloaded languages work offline. Text recognized as English passes through unchanged.

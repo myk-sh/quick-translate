@@ -12,6 +12,6 @@ iconutil -c icns .build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ "${1:-}" == test ]]; then
-    swiftc "${flags[@]}" Sources/Engine.swift Sources/Clipboard.swift Tests/*.swift -o .build/check
+    swiftc "${flags[@]}" Sources/Engine.swift Sources/Clipboard.swift Sources/ThaiWords.swift Tests/*.swift -o .build/check
     .build/check
 fi

@@ -33,6 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             popover.close()
             let menu = NSMenu()
             menu.addItem(withTitle: "Translate Clipboard", action: #selector(translateClipboard), keyEquivalent: "").target = self
+            let learn = menu.addItem(withTitle: "Learn Thai", action: #selector(toggleLearning), keyEquivalent: "")
+            learn.target = self
+            learn.state = UserDefaults.standard.bool(forKey: "learnThai") ? .on : .off
             menu.addItem(withTitle: "Show in Finder", action: #selector(revealApp), keyEquivalent: "").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle: "Quit Quick Translate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
@@ -44,6 +47,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return
         }
         translateClipboard()
+    }
+
+    @objc private func toggleLearning() {
+        let settings = UserDefaults.standard
+        settings.set(!settings.bool(forKey: "learnThai"), forKey: "learnThai")
     }
 
     @objc private func revealApp() {

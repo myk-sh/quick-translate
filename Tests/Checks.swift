@@ -5,6 +5,12 @@ import Translation
 struct Checks {
     static func main() async throws {
         try await OCRChecks.run()
+        let phrase = "สวัสดีครับ วันนี้สบายดีไหม?\nขอบคุณมาก 123"
+        let words = ThaiWord.tokenize(phrase)
+        precondition(words.map(\.text).joined() == phrase)
+        precondition(words.filter(\.isThai).map(\.text) == ["สวัสดี", "ครับ", "วันนี้", "สบายดี", "ไหม", "ขอบคุณ", "มาก"])
+        precondition(!ThaiWord.containsThai("Bonjour!"))
+        print("Thai word boundaries and punctuation passed.")
         precondition(Request(nil).text.isEmpty)
         precondition(Request("  \n ").text.isEmpty)
         let sample = Request("  Hola, ¿cómo estás?\n")
